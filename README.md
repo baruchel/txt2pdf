@@ -28,6 +28,11 @@ You can change the name of the resulting PDF file:
 
     txt2pdf -o document.pdf document.txt
 
+When using `PDFCreator` from Python, you can set `args.filename` to an
+open binary or text stream and `args.output` to a writable binary stream.
+Input starts at the current position. Binary input uses `args.encoding`.
+Caller-provided streams stay open after `generate()`.
+
 You can specify your own TTF font:
 
     txt2pdf -f /usr/share/fonts/ubuntu/UbuntuMono-R.ttf -o document.pdf document.txt

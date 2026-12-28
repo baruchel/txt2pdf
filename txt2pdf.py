@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import argparse
+from contextlib import contextmanager
 import json
 import reportlab.lib.pagesizes
 from reportlab.pdfgen.canvas import Canvas
@@ -151,13 +152,16 @@ class PDFCreator(object):
             self.character_replacement = {}
 
     def _process(self, data):
-        flen = os.fstat(data.fileno()).st_size
+        # Look ahead one line so streams need neither a size nor a fileno.
+        lines = iter(data)
+        following = next(lines, None)
         lineno = 0
-        read = 0  # number of bytes read
-        for line in data:
+        while following is not None:
+            line = following
+            following = next(lines, None)
             lineno += 1
-            read += len(line)
-            line = line.decode(self.encoding)
+            if isinstance(line, bytes):
+                line = line.decode(self.encoding)
             if self.character_replacement:
                 line = line.translate(self.character_replacement)  # FIXME won't work with Python 2.x when key outside of latin1 range
             if self.tabReplacement:
@@ -166,10 +170,18 @@ class PDFCreator(object):
                 line = expand_tabs(line, self.tabSize)
             elif (not self.tabSeen) and '\t' in line:
                 self.tabSeen = True
-            yield flen == read, lineno, line.rstrip('\r\n')
+            yield following is None, lineno, line.rstrip('\r\n')
+
+    @contextmanager
+    def _openInput(self):
+        if hasattr(self.filename, 'read'):
+            yield self.filename
+        else:
+            with open(self.filename, 'rb') as data:
+                yield data
 
     def _readDocument(self):
-        with open(self.filename, 'rb') as data:
+        with self._openInput() as data:
             for done, lineno, line in self._process(data):
                 lineLen = len(line)
                 if lineLen > self.charsWidestLineSeen:
